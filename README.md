@@ -1,6 +1,10 @@
 # Claude Desktop in a container
 
-Run the Claude Desktop app in a rootless Podman container while its window shows up on your host's Wayland desktop. On SELinux systems (Fedora, RHEL), SELinux stays **enforcing** the whole time.
+Run the Claude Desktop app in a rootless Podman container while its window shows up on your host's Wayland desktop.
+
+See [CHANGES.md](CHANGES.md) for the changes compared to [jmevel/claude-containerized](https://github.com/jmevel/claude-containerized), which this repo is forked from.
+
+On SELinux systems (Fedora, RHEL), SELinux stays **enforcing** the whole time.
 
 The app sees only these parts of your machine:
 
