@@ -7,6 +7,8 @@ services:
         PUID: ${PUID}
         PGID: ${PGID}
 
+    # Fixed name: the default one depends on the folder name and the compose provider.
+    image: localhost/claude-desktop-container-claude
     container_name: claude-desktop
 
     # Podman rootless UID/GID mapping
@@ -29,8 +31,8 @@ services:
 
       # Only these project directories are accessible. Mounted at the same path as on
       # the host, so Code tab sessions point to the same folders on both sides.
-      # PROJECTS_DIR is the parent folder of this project: start.sh sets it, .env too.
-      - ../:${PROJECTS_DIR:?set PROJECTS_DIR in .env or start with start.sh}:Z
+      # Must not be your whole home folder: Podman refuses to relabel that.
+      - ${PROJECTS_DIR:?set PROJECTS_DIR in .env or start with start.sh}:${PROJECTS_DIR}:Z
 
       # Code tab sessions and transcripts, shared with the host app (not copied).
       # :z (shared label) so the host app can keep using them.

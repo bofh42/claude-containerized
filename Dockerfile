@@ -6,12 +6,14 @@ ARG PGID=1000
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install Anthropic's official APT repository
+# Install Claude Desktop from Anthropic's official APT repository.
+# firefox-esr: the sign-in with Google or SSO opens a browser.
 RUN apt-get update && apt-get install -y \
     ca-certificates \
     curl \
     dbus \
     dbus-x11 \
+    libsecret-tools \
     wayland-utils \
     && curl -fsSLo \
        /usr/share/keyrings/claude-desktop-archive-keyring.asc \
@@ -19,7 +21,7 @@ RUN apt-get update && apt-get install -y \
     && echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/claude-desktop-archive-keyring.asc] https://downloads.claude.ai/claude-desktop/apt/stable stable main" \
        > /etc/apt/sources.list.d/claude-desktop.list \
     && apt-get update \
-    && apt-get install -y claude-desktop \
+    && apt-get install -y claude-desktop firefox-esr \
     && rm -rf /var/lib/apt/lists/*
 
 # Create an unprivileged user matching the host UID/GID
@@ -39,11 +41,13 @@ ENV HOME=/home/claude
 ENV XDG_RUNTIME_DIR=/run/user/${PUID}
 ENV WAYLAND_DISPLAY=wayland-0
 
+# The container blocks user namespaces with chroot, Firefox tabs crash when they try.
+ENV MOZ_ASSUME_USER_NS=0
+
 USER ${PUID}:${PGID}
 
 WORKDIR /workspace
 
-# CMD ["dbus-run-session", "--", "claude-desktop", "--ozone-platform=wayland"]
-# --password-store: Electron picks its secret store from XDG_CURRENT_DESKTOP, which is
-# unset here, so it would fall back to "basic_text" and the app would not keep you signed in.
-CMD ["dbus-run-session", "--", "claude-desktop", "--ozone-platform=wayland", "--no-sandbox", "--password-store=gnome-libsecret"]
+COPY --chmod=755 claude-start.sh /usr/local/bin/claude-start
+COPY --chmod=755 claude-desktop.sh /usr/local/bin/claude-desktop
+CMD ["dbus-run-session", "--", "claude-start"]
