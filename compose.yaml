@@ -6,9 +6,11 @@ services:
       args:
         PUID: ${PUID}
         PGID: ${PGID}
+        CLAUDE_PROFILE: ${CLAUDE_PROFILE:-}
 
     # Fixed name: the default one depends on the folder name and the compose provider.
-    image: localhost/claude-desktop-container-claude
+    # One tag per profile, so changing the profile never starts an image without it.
+    image: localhost/claude-desktop-container-claude:${CLAUDE_PROFILE:-latest}
     container_name: claude-desktop
 
     # Podman rootless UID/GID mapping
@@ -27,17 +29,9 @@ services:
         read_only: true
 
       # Persistent application data and authentication
-      - ./claude-home:/home/claude:Z
+      - ${CLAUDE_HOME:?set CLAUDE_HOME in .env or start with start.sh}:/home/claude:Z
 
-      # Only these project directories are accessible. Mounted at the same path as on
-      # the host, so Code tab sessions point to the same folders on both sides.
-      # Must not be your whole home folder: Podman refuses to relabel that.
-      - ${PROJECTS_DIR:?set PROJECTS_DIR in .env or start with start.sh}:${PROJECTS_DIR}:Z
-
-      # Code tab sessions and transcripts, shared with the host app (not copied).
-      # :z (shared label) so the host app can keep using them.
-      - ${HOME}/.config/Claude/claude-code-sessions:/home/claude/.config/Claude/claude-code-sessions:z
-      - ${HOME}/.claude/projects:/home/claude/.claude/projects:z
+      # start.sh adds compose.projects.yaml and compose.sessions.yaml when needed.
 
     # Temporary storage
     tmpfs:

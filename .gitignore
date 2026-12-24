@@ -1,1 +1,3 @@
 .env
+# Old place of CLAUDE_HOME, may hold a sign-in
+claude-home/

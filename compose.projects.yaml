@@ -1,0 +1,7 @@
+# Added by start.sh if PROJECTS_DIR is set.
+services:
+  claude:
+    volumes:
+      # Only these project directories are accessible. Mounted at the same path as on
+      # the host, so Code tab sessions point to the same folders on both sides.
+      - ${PROJECTS_DIR:?set PROJECTS_DIR in .env}:${PROJECTS_DIR}:Z

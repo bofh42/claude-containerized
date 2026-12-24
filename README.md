@@ -8,8 +8,8 @@ On SELinux systems (Fedora, RHEL), SELinux stays **enforcing** the whole time.
 
 The app sees only these parts of your machine:
 
-- its own data folder, `claude-home/`
-- your projects folder, mounted at the same path as on the host
+- its own home folder, `~/claude-desktop-home`
+- your projects folder, only if you set one, mounted at the same path as on the host
 - your Code tab sessions and their transcripts, shared with the host app (see [Your data](#your-data))
 
 Everything else in your home folder stays out of reach.
@@ -23,10 +23,10 @@ Everything else in your home folder stays out of reach.
 │  ┌──── container (claude_desktop.process) ─────┴─────────────┐   │
 │  │  claude-desktop  (Electron, --ozone-platform=wayland)     │   │
 │  │                                                           │   │
-│  │  /home/claude         ◄── ./claude-home                   │   │
+│  │  /home/claude         ◄── ~/claude-desktop-home           │   │
 │  │    .config/Claude/claude-code-sessions ◄── same on host   │   │
 │  │    .claude/projects    ◄── ~/.claude/projects             │   │
-│  │  $PROJECTS_DIR        ◄── same path as on host            │   │
+│  │  $PROJECTS_DIR        ◄── same path as on host, if set    │   │
 │  └───────────────────────────────────────────────────────────┘   │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -57,14 +57,16 @@ You do lose a layer of protection. Without SELinux, the container is held back o
 |---|---|
 | `Dockerfile` | Debian 12 image with Claude Desktop from Anthropic's official APT repository |
 | `compose.yaml` | Container definition: Wayland socket, volumes, SELinux label, dropped capabilities |
-| `.env.example` | Template for `.env`: your user ID/group ID, which Wayland socket to forward, and where your projects are. `.env` itself is git-ignored. |
+| `compose.projects.yaml` | Shares `PROJECTS_DIR`. `start.sh` adds it if that is set |
+| `compose.sessions.yaml` | Shares the Code tab sessions with the host app. `start.sh` adds it if no profile is set |
+| `profiles/` | Optional settings that are built into the image, see [Profiles](#profiles) |
+| `.env.example` | Template for `.env`: your folders and the profile. `.env` itself is git-ignored. |
 | `selinux/claude_desktop.cil` | The SELinux policy for the container |
 | `selinux/install.sh` | Loads (or reloads) that policy |
 | `claude-start.sh` | Runs inside the container: opens the keyring, then the app |
 | `claude-desktop.sh` | Runs inside the container: starts the app with the flags it needs |
 | `start.sh` | Starts the container, or brings the window back if it's already running. `--stop` stops it. |
 | `install-desktop-entry.sh` | Adds a "Claude (containerized)" launcher to your application menu |
-| `claude-home/` | The container's home folder: sign-in, settings, sessions. Its `.gitignore` keeps the folder in git but ignores everything inside, so your data is never committed. |
 
 ---
 
@@ -84,9 +86,18 @@ sudo dnf install podman-compose udica
 
 `start.sh` creates `.env` and all shared folders, builds the image on the first run (a few minutes) and opens the window. The steps below are the same thing by hand.
 
-**Projects folder:** if this folder sits directly in your home folder, `start.sh` shares `~/projects` (created if missing). Otherwise it shares the parent of this folder. Set `PROJECTS_DIR` in `.env` to use another one. It can't be your home folder itself: Podman refuses that with `SELinux relabeling of /home/you is not allowed`.
+### Folders
 
-Best keep this folder **outside** `PROJECTS_DIR`. Inside it, the app can change `start.sh` and `compose.yaml`, which run on your host.
+| On the host | In the container | |
+|---|---|---|
+| this clone | not mounted | only code, safe to delete and clone again |
+| `~/claude-desktop-home` (`CLAUDE_HOME`) | `/home/claude` | permanent: sign-in, settings, keyring, SSH key, Firefox profile. Keep it private. |
+| `PROJECTS_DIR`, for example `~/claude-desktop-projects` | same path as on the host | your projects, shared only if you set it |
+| – | everything else | gone after `./start.sh --stop` |
+
+Set both in `.env`, the paths may start with `~`. `start.sh` refuses combinations that would break the isolation: your whole home folder, folders that contain this clone, or one folder inside the other.
+
+**Copy files into the shared folder, don't move them.** A moved file keeps its old SELinux label, and the container can't read it until the next start.
 
 ---
 
@@ -94,44 +105,21 @@ Best keep this folder **outside** `PROJECTS_DIR`. Inside it, the app can change 
 
 ### 1. Configure `.env`
 
-`.env` holds your own values, so it's git-ignored. Create it from the template, then edit it:
+`.env` holds your own values, so it's git-ignored. It's optional: without it, no profile is set and no projects folder is shared. To change something, create it from the template and edit it:
 
 ```bash
 cp .env.example .env
 ```
 
-```ini
-PUID=1000
-PGID=1000
-WAYLAND_SOCKET=/run/user/1000/wayland-0
-PROJECTS_DIR=/home/you/projects
-```
+| Variable | What it is |
+|---|---|
+| `CLAUDE_HOME` | Home folder of the container. Default: `~/claude-desktop-home` |
+| `PROJECTS_DIR` | Your projects folder, for example `~/claude-desktop-projects`. It's mounted at the same path inside the container, so Code tab sessions point to the same folders on both sides. Empty: not shared. |
+| `CLAUDE_PROFILE` | Empty, or a [profile](#profiles) such as `frontend` |
 
-| Variable | What it is | How to find it |
-|---|---|---|
-| `PUID` | Your user ID. The container user gets the same ID, so files it creates in `claude-home/` and your projects belong to you. | `id -u` |
-| `PGID` | Your group ID, for the same reason | `id -g` |
-| `WAYLAND_SOCKET` | Full path of your desktop's Wayland socket on the host | `echo $XDG_RUNTIME_DIR/$WAYLAND_DISPLAY` |
-| `PROJECTS_DIR` | Absolute path of your projects folder, not your home folder itself. It's mounted at the same path inside the container, so Code tab sessions point to the same folders on both sides. | your choice, for example `~/projects` as a full path |
+`start.sh` adds the rest (`PUID`, `PGID`, `WAYLAND_SOCKET`), but always takes those from your current session. Restart after a change: `./start.sh --stop`, then `./start.sh`.
 
-Or generate the file from this folder, inside your Wayland session (not over SSH or from a TTY, where `WAYLAND_DISPLAY` isn't set):
-
-```bash
-printf 'PUID=%s\nPGID=%s\nWAYLAND_SOCKET=%s\nPROJECTS_DIR=%s\n' "$(id -u)" "$(id -g)" "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" "$HOME/projects" > .env
-```
-
-Things to know:
-
-- **Rebuild after changing `PUID` or `PGID`.** They're build arguments: the container user is created with them when the image is built. Editing `.env` alone isn't enough:
-
-  ```bash
-  podman compose up --build
-  ```
-
-  `WAYLAND_SOCKET` and `PROJECTS_DIR` are only used at start, so changing them needs just a restart.
-- **`start.sh` uses `PROJECTS_DIR` from `.env`** and takes the user ID and the Wayland socket from your current session.
-- **The socket name can differ from the host.** Whatever your host socket is called (KDE often uses `wayland-1`), `compose.yaml` mounts it as `wayland-0` inside the container and sets `WAYLAND_DISPLAY=wayland-0`. Don't change the `wayland-0` in `compose.yaml`.
-- **The socket name can change between logins**, for example after a compositor crash or when a second session is running. If the window stops appearing, check the socket path again.
+**The Wayland socket can have another name on the host** (KDE often uses `wayland-1`). `compose.yaml` mounts it as `wayland-0` inside the container. Don't change the `wayland-0` there.
 
 ### 2. Load the SELinux policy (SELinux systems only)
 
@@ -143,21 +131,17 @@ Run it again whenever you edit `selinux/claude_desktop.cil`.
 
 ### 3. Build and start
 
-All shared folders and their mount points in `claude-home/` must exist first. If a mount point is missing, Podman creates it as the container's root user, and the app fails with `Failed to get 'logs' path`. `start.sh` creates them and repairs wrong ownership.
-
 ```bash
-mkdir -p ~/projects ~/.config/Claude/claude-code-sessions ~/.claude/projects claude-home/.config/Claude/claude-code-sessions claude-home/.claude/projects
+./start.sh
 ```
 
-```bash
-podman compose up --build
-```
-
-The Claude window opens on your desktop. Stop it with `Ctrl+C`, or with:
+The first start builds the image. The Claude window opens on your desktop once you've answered the keyring dialog. Stop it with:
 
 ```bash
-podman compose down
+./start.sh --stop
 ```
+
+Use `start.sh` rather than `podman compose up`: it adds the shared folders that you configured, and creates them first. If a mount point is missing, Podman creates it as the container's root user, and the app fails with `Failed to get 'logs' path`. A plain `podman compose up` shares only `CLAUDE_HOME`.
 
 ### 4. Add a launcher to your desktop (optional)
 
@@ -172,9 +156,9 @@ This adds **Claude (containerized)** to your application menu, with the official
 
 What a click does (it runs `start.sh`):
 
-- **Container stopped:** starts it in the background (`podman compose up -d`).
+- **Container stopped:** starts it in the background.
 - **Container already running:** asks the app to show its window again, for example after you closed it to the tray. The app allows only one instance, so this never opens a second copy.
-- **Right-click → Stop container:** runs `podman compose down`.
+- **Right-click → Stop container:** stops and removes the container. Your data stays in `~/claude-desktop-home`.
 
 Output goes to `~/.local/state/claude-desktop-container.log`. If something fails, you get a desktop notification pointing to that log.
 
@@ -242,9 +226,60 @@ After changing them, run `podman compose build`.
 
 ---
 
+## Profiles
+
+A profile builds enforced Claude Desktop settings into the image. They belong to root in `/etc`, so neither the app nor a setting in its home folder can change them. Without a profile, nothing is enforced.
+
+### `frontend`: chat, and Code only over SSH
+
+In `.env`:
+
+```ini
+CLAUDE_PROFILE=frontend
+```
+
+Then restart. The first start with a new profile builds its image.
+
+```bash
+./start.sh --stop
+```
+
+```bash
+./start.sh
+```
+
+| Off | On |
+|---|---|
+| Code sessions in the container | Chat |
+| Cowork on this computer | Code sessions on other machines over SSH |
+| Desktop extensions and local MCP servers | |
+| Computer use, quick write, Remote Control | |
+| Built-in browser in chat, external sites in the Browser pane | |
+
+It doesn't share the Code tab sessions and transcripts of the host. A projects folder is normally not needed; if you do set `PROJECTS_DIR`, it's shared, for example to attach files in chat.
+
+**SSH key:** the app uses `~/claude-desktop-home/.ssh/`, not your own `~/.ssh`. Create a key for it, with a passphrase, and add the public key to `~/.ssh/authorized_keys` on the server:
+
+```bash
+podman exec -it claude-desktop ssh-keygen -t ed25519
+```
+
+```bash
+podman exec claude-desktop cat /home/claude/.ssh/id_ed25519.pub
+```
+
+**Not covered:** cloud sessions and Cowork in the cloud. Only an admin of your Claude organization can turn those off.
+
+### Good to know
+
+- **After editing a profile,** run `podman compose build`, then restart.
+- **Your own profile:** create `profiles/<name>/etc/`. Its content is copied to `/etc` in the image: `claude-desktop/managed-settings.json` for the app, `claude-code/managed-settings.json` for the Code tab. An optional `profiles/<name>/compose.yaml` can add mounts.
+
+---
+
 ## Signing in
 
-The sign-in with Google or SSO opens a browser. The container can't open the one on your host, so the image contains Firefox. It opens inside the container; when it asks to open the link with Claude, allow it. Its profile is in `claude-home/`, separate from your own Firefox. Links in the app open there too.
+The sign-in with Google or SSO opens a browser. The container can't open the one on your host, so the image contains Firefox. It opens inside the container; when it asks to open the link with Claude, allow it. Its profile is in `~/claude-desktop-home/`, separate from your own Firefox. Links in the app open there too.
 
 Security keys and passkeys of your host don't work in this Firefox.
 
@@ -256,7 +291,7 @@ Keeping you signed in across restarts hits two separate problems. Both come from
 
 ### 1. Without a flag, the app doesn't use the keyring at all (handled)
 
-**Symptom without the fix:** you have to sign in again every time the container starts. `claude-home/.config/Claude/logs/main.log` shows:
+**Symptom without the fix:** you have to sign in again every time the container starts. `~/claude-desktop-home/.config/Claude/logs/main.log` shows:
 
 ```
 [safeStorage] isEncryptionAvailable=false on linux at startup (backend=basic_text) — session will not persist
@@ -268,7 +303,7 @@ Keeping you signed in across restarts hits two separate problems. Both come from
 **Fix:** `claude-desktop.sh` launches the app with `--password-store=gnome-libsecret`, which tells Electron to use the container's GNOME keyring. Nothing to do, unless your image was built before this flag was added. Then rebuild it:
 
 ```bash
-podman compose up -d --build
+podman compose build
 ```
 
 ### 2. The keyring asks for its password on every start (one manual step)
@@ -289,24 +324,24 @@ If you cancel the dialog, the keyring stays locked and the app can't read or sav
 1. Stop the container:
 
    ```bash
-   podman compose down
+   ./start.sh --stop
    ```
 
 2. Delete the existing keyring. You'll sign in to Claude once more afterwards.
 
    ```bash
-   rm claude-home/.local/share/keyrings/*.keyring claude-home/.local/share/keyrings/default
+   rm ~/claude-desktop-home/.local/share/keyrings/*.keyring ~/claude-desktop-home/.local/share/keyrings/default
    ```
 
 3. Start the container, with the launcher or with:
 
    ```bash
-   podman compose up -d
+   ./start.sh
    ```
 
    Sign in to Claude. When it asks you to choose a password for the new keyring, leave both fields **empty** and confirm storing it unencrypted.
 
-**What you give up:** the token is then stored unencrypted in `claude-home/.local/share/keyrings/`. It's protected by:
+**What you give up:** the token is then stored unencrypted in `~/claude-desktop-home/.local/share/keyrings/`. It's protected by:
 
 - the folder's `700` permissions (readable only by you)
 - the container's SELinux label
@@ -332,10 +367,10 @@ podman compose build --no-cache
 ```
 
 ```bash
-podman compose down && podman compose up -d
+./start.sh --stop && ./start.sh
 ```
 
-You stay signed in across the rebuild: your sign-in lives in `claude-home/`, not in the image.
+You stay signed in across the rebuild: your sign-in lives in `~/claude-desktop-home/`, not in the image.
 
 To check which version the image contains:
 
@@ -351,11 +386,11 @@ The container has its own app data, separate from the host app's, except for Cod
 
 | | Host | Container (on disk) |
 |---|---|---|
-| Desktop app data, settings, MCP config | `~/.config/Claude/` | `claude-home/.config/Claude/` |
+| Desktop app data, settings, MCP config | `~/.config/Claude/` | `~/claude-desktop-home/.config/Claude/` |
 | Code tab session list | `~/.config/Claude/claude-code-sessions/` | **shared:** the host folder, mounted |
 | Claude Code transcripts | `~/.claude/projects/` | **shared:** the host folder, mounted |
-| Claude Code settings, skills | `~/.claude/` | `claude-home/.claude/` |
-| App logs | `~/.config/Claude/logs/` | `claude-home/.config/Claude/logs/` |
+| Claude Code settings, skills | `~/.claude/` | `~/claude-desktop-home/.claude/` |
+| App logs | `~/.config/Claude/logs/` | `~/claude-desktop-home/.config/Claude/logs/` |
 
 - **Chat tab conversations** live on Anthropic's servers. They appear in both apps as soon as you sign in with the same account.
 - **Code tab sessions** are stored locally. `compose.yaml` mounts the host's session folders into the container, so both apps see the same list, and a session started in one can be continued in the other.
@@ -365,14 +400,14 @@ Sessions work on both sides because the projects folder is mounted at the same p
 Things to know:
 
 - **Don't open the same session in both apps at the same time.** Both would write to the same files.
-- **Some sessions open on one side only.** Both apps list all sessions, but the container can't open a session whose folder is outside `PROJECTS_DIR`, and the host can't open a session without a project folder (a "scratch" session) started in the container: its folder is in `claude-home/`.
+- **Some sessions open on one side only.** Both apps list all sessions, but the container can't open a session whose folder is outside `PROJECTS_DIR`, and the host can't open a session without a project folder (a "scratch" session) started in the container: its folder is in `~/claude-desktop-home/`.
 
 ---
 
 ## Security notes
 
-- **Volumes:** `claude-home` uses `:Z`, a label private to this container. `PROJECTS_DIR` also uses `:Z`, which relabels your **whole projects folder** for this container only. If other containers mount anything from that folder, switch it to `:z` (lowercase, shared label).
-- **Shared sessions:** `~/.config/Claude/claude-code-sessions` and `~/.claude/projects` use `:z`, a shared label, so the host app keeps working with them. The container can read and write **all** your Code tab sessions and Claude Code transcripts, including those of projects outside `PROJECTS_DIR`. Remove those two lines from `compose.yaml` if you'd rather keep them apart; the container then has its own sessions in `claude-home/`.
+- **Volumes:** `CLAUDE_HOME` uses `:Z`, a label private to this container. `PROJECTS_DIR` also uses `:Z`, which relabels your **whole projects folder** for this container only. If other containers mount anything from that folder, switch it to `:z` (lowercase, shared label).
+- **Shared sessions:** `~/.config/Claude/claude-code-sessions` and `~/.claude/projects` use `:z`, a shared label, so the host app keeps working with them. The container can read and write **all** your Code tab sessions and Claude Code transcripts, including those of projects outside `PROJECTS_DIR`. Remove those two lines from `compose.sessions.yaml` if you'd rather keep them apart; the container then has its own sessions in `~/claude-desktop-home/`.
 - **Capabilities:** the container runs with `cap_drop: ALL` and `userns_mode: keep-id`. Inside it you are your own UID, never root.
 - **Socket mount:** the Wayland socket is mounted read-only. Clients can still connect, but can't replace or remove the socket.
 
@@ -383,13 +418,13 @@ Things to know:
 | Nothing happens on "Continue with Google" | The image has no browser. Rebuild it: `podman compose build` |
 | The window stays white | The keyring dialog is hidden behind it: press Alt+Tab. Images built with `claude-start.sh` ask before the window opens. |
 | `looking up compose provider failed` | `sudo dnf install podman-compose` |
-| `SELinux relabeling of /home/you is not allowed` | `PROJECTS_DIR` is your home folder. Set a subfolder in `.env`. |
-| `Failed to get 'logs' path` | Parts of `claude-home/` belong to the container's root user. Start with `./start.sh`, or run `podman unshare chown -R 0:0 claude-home`. |
+| `SELinux relabeling of /home/you is not allowed` | A folder in `.env` is your home folder. `./start.sh` checks that. |
+| `Failed to get 'logs' path` | Parts of `~/claude-desktop-home` belong to the container's root user. `./start.sh` repairs that. |
 | The window never appears | `WAYLAND_SOCKET` in `.env` points at the right socket; `sudo ausearch -m avc -ts recent \| grep claude_desktop` |
 | `Failed to connect to Wayland display` | The socket path is wrong, or the policy isn't loaded: `sudo semodule -l \| grep claude_desktop` |
 | Can't sign in or reach claude.ai | Look for `name_connect` denials. Make sure `net_container` is in the policy and was installed. |
 | Asks for the keyring password on every start | See [The keyring catch](#the-keyring-catch) |
-| Signed out on every restart | Look for `backend=basic_text` in `claude-home/.config/Claude/logs/main.log`: the image lacks `--password-store=gnome-libsecret`, so rebuild it. See [The keyring catch](#the-keyring-catch). |
+| Signed out on every restart | Look for `backend=basic_text` in `~/claude-desktop-home/.config/Claude/logs/main.log`: the image lacks `--password-store=gnome-libsecret`, so rebuild it. See [The keyring catch](#the-keyring-catch). |
 | "Update available" | Rebuild with `--no-cache` (see [Updating](#updating-claude-desktop)) |
 | Clicking the launcher does nothing | Check `~/.local/state/claude-desktop-container.log`. On Wayland, the desktop may only highlight the window in the taskbar instead of bringing it to the front. |
 | The launcher points to the wrong folder | You moved the project. Run `./install-desktop-entry.sh` again. |

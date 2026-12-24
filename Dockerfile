@@ -41,6 +41,13 @@ ENV HOME=/home/claude
 ENV XDG_RUNTIME_DIR=/run/user/${PUID}
 ENV WAYLAND_DISPLAY=wayland-0
 
+# Optional profile: its settings go to /etc and belong to root, so the app can't change them.
+ARG CLAUDE_PROFILE=
+COPY profiles /usr/local/share/claude-profiles
+RUN if [ -n "$CLAUDE_PROFILE" ]; then \
+        cp -r --no-preserve=mode "/usr/local/share/claude-profiles/$CLAUDE_PROFILE/etc/." /etc/; \
+    fi
+
 # The container blocks user namespaces with chroot, Firefox tabs crash when they try.
 ENV MOZ_ASSUME_USER_NS=0
 

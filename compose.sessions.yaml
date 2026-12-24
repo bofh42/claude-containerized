@@ -1,0 +1,8 @@
+# Added by start.sh if no profile is set.
+services:
+  claude:
+    volumes:
+      # Code tab sessions and transcripts, shared with the host app (not copied).
+      # :z (shared label) so the host app can keep using them.
+      - ${HOME}/.config/Claude/claude-code-sessions:/home/claude/.config/Claude/claude-code-sessions:z
+      - ${HOME}/.claude/projects:/home/claude/.claude/projects:z

@@ -8,7 +8,8 @@ APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/256x256/apps"
 ENTRY="$APPS/claude-desktop-container.desktop"
 ICON="$ICONS/claude-desktop-container.png"
-IMAGE=claude-desktop-container-claude
+PROFILE=${CLAUDE_PROFILE-$(sed -n 's/^CLAUDE_PROFILE=//p' "$HERE/.env" 2>/dev/null | tail -1)}
+IMAGE=claude-desktop-container-claude:${PROFILE:-latest}
 
 if [[ ${1:-} == --uninstall ]]; then
     rm -f "$ENTRY" "$ICON"

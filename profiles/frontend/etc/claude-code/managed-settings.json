@@ -1,0 +1,6 @@
+{
+  "disableDesktopLocalSessions": true,
+  "disableRemoteControl": true,
+  "disableBrowserExternalNavigation": true,
+  "disableRemotePreviewScripts": true
+}

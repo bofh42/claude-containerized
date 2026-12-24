@@ -9,16 +9,21 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing).
 | Problem | Change |
 |---|---|
 | `looking up compose provider failed` | `start.sh` says which package is missing; the README lists `podman-compose` |
-| `SELinux relabeling of /home/… is not allowed` when cloned directly into the home folder | `start.sh` shares `~/projects` instead of the whole home folder |
-| `Failed to get 'logs' path`, the container stops | `start.sh` creates the mount points first and repairs wrong ownership in `claude-home/` |
+| `SELinux relabeling of /home/… is not allowed` when cloned directly into the home folder | `start.sh` never shares the whole home folder |
+| `Failed to get 'logs' path`, the container stops | `start.sh` creates the mount points first and repairs wrong ownership |
 | The window stays white | `claude-start.sh` opens the keyring before the app, so its dialog isn't hidden behind the window |
 | "Continue with Google" does nothing | The image contains Firefox for the sign-in |
 | `claude://` links from the browser crash | `claude-desktop.sh` sets the launch flags on every start |
 | The menu entry has no Claude icon | Fixed image name in `compose.yaml`; run `./start.sh` once before `./install-desktop-entry.sh` |
 
+## Added
+
+- **Profiles:** `CLAUDE_PROFILE` in `.env` builds enforced Claude Desktop settings into the image. First one: `frontend`, only chat and Code over SSH.
+
 ## Changed
 
-- `start.sh` creates `.env` if it's missing and uses `PROJECTS_DIR` from it. Before, it always shared the parent folder.
-- `start.sh` checks the Wayland socket and the SELinux policy before it starts.
-- `claude-home/` is readable only by you (mode `700`).
-- README: quick start for Fedora, signing in, more troubleshooting.
+- **Home folder:** `~/claude-desktop-home` (`CLAUDE_HOME`) instead of `claude-home/` in the clone, readable only by you.
+- **Projects folder:** shared only if `PROJECTS_DIR` is set. Before, the parent folder of the clone was always shared.
+- `start.sh` refuses folders that would break the isolation, checks the Wayland socket and the SELinux policy, and fills in missing values in `.env`.
+- The shared folders moved from `compose.yaml` to `compose.projects.yaml` and `compose.sessions.yaml`. `start.sh` adds them when needed.
+- README: quick start for Fedora, folders, signing in, more troubleshooting.

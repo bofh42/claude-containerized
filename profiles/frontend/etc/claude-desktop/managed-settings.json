@@ -1,0 +1,8 @@
+{
+  "secureVmFeaturesEnabled": false,
+  "isDesktopExtensionEnabled": false,
+  "isDesktopExtensionDirectoryEnabled": false,
+  "isLocalDevMcpEnabled": false,
+  "computerUseEnabled": false,
+  "quickWriteEnabled": false
+}
