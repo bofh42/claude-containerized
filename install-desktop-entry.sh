@@ -43,7 +43,7 @@ Actions=Stop;
 
 [Desktop Action Stop]
 Name=Stop container
-Exec="$HERE/start.sh" --stop
+Exec="$HERE/stop.sh"
 EOF
 
 update-desktop-database "$APPS" 2>/dev/null || true

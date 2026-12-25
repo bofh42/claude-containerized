@@ -2,8 +2,8 @@
 # Start the container, or bring the window back if it's already running.
 # Used by the desktop entry; also fine to run by hand.
 #
-# Usage: ./start.sh          start (or focus) Claude
-#        ./start.sh --stop   stop the container
+# Usage: ./start.sh   start (or focus) Claude
+#        ./stop.sh    stop the container (calls this script with --stop)
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -110,7 +110,7 @@ chmod 700 "$CLAUDE_HOME"
 RUNNING=$(podman ps --filter "name=^$NAME\$" --format '{{.Image}}')
 if [[ -n $RUNNING ]]; then
     [[ $RUNNING == *:${CLAUDE_PROFILE:-latest} ]] \
-        || fail "Claude still runs with another profile (${RUNNING##*:}). Stop it first: ./start.sh --stop"
+        || fail "Claude still runs with another profile (${RUNNING##*:}). Stop it first: ./stop.sh"
     # Already running: the app is single-instance, so launching it again just
     # shows and focuses the existing window (e.g. after closing it to the tray).
     podman exec -d "$NAME" claude-desktop >>"$LOG" 2>&1 \

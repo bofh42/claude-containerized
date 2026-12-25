@@ -67,7 +67,8 @@ You do lose a layer of protection. Without SELinux, the container is held back o
 | `selinux/install.sh` | Loads (or reloads) that policy |
 | `claude-start.sh` | Runs inside the container: opens the keyring, then the app |
 | `claude-desktop.sh` | Runs inside the container: starts the app with the flags it needs |
-| `start.sh` | Starts the container, or brings the window back if it's already running. `--stop` stops it. |
+| `start.sh` | Starts the container, or brings the window back if it's already running |
+| `stop.sh` | Stops the container |
 | `install-desktop-entry.sh` | Adds a "Claude (containerized)" launcher to your application menu |
 
 ---
@@ -109,7 +110,7 @@ Tested on AlmaLinux 10.3 with GNOME, not on RHEL itself.
 | this clone | not mounted | only code, safe to delete and clone again |
 | `~/claude-desktop-home` (`CLAUDE_HOME`) | `/home/claude` | permanent: sign-in, settings, keyring, SSH key, Firefox profile. Keep it private. |
 | `PROJECTS_DIR`, for example `~/claude-desktop-projects` | same path as on the host | your projects, shared only if you set it |
-| – | everything else | gone after `./start.sh --stop` |
+| – | everything else | gone after `./stop.sh` |
 
 Set both in `.env`, the paths may start with `~`. `start.sh` refuses combinations that would break the isolation: your whole home folder, folders that contain this clone, or one folder inside the other.
 
@@ -133,7 +134,7 @@ cp .env.example .env
 | `PROJECTS_DIR` | Your projects folder, for example `~/claude-desktop-projects`. It's mounted at the same path inside the container, so Code tab sessions point to the same folders on both sides. Empty: not shared. |
 | `CLAUDE_PROFILE` | Empty, or a [profile](#profiles) such as `frontend` |
 
-`start.sh` adds the rest (`PUID`, `PGID`, `WAYLAND_SOCKET`), but always takes those from your current session. Restart after a change: `./start.sh --stop`, then `./start.sh`.
+`start.sh` adds the rest (`PUID`, `PGID`, `WAYLAND_SOCKET`), but always takes those from your current session. Restart after a change: `./stop.sh`, then `./start.sh`.
 
 **The Wayland socket can have another name on the host** (KDE often uses `wayland-1`). `compose.yaml` mounts it as `wayland-0` inside the container. Don't change the `wayland-0` there.
 
@@ -154,7 +155,7 @@ Run it again whenever you edit `selinux/claude_desktop.cil`.
 The first start builds the image. The Claude window opens on your desktop once you've answered the keyring dialog. Stop it with:
 
 ```bash
-./start.sh --stop
+./stop.sh
 ```
 
 Use `start.sh` rather than `podman compose up`: it adds the shared folders that you configured, and creates them first. If a mount point is missing, Podman creates it as the container's root user, and the app fails with `Failed to get 'logs' path`. A plain `podman compose up` shares only `CLAUDE_HOME`.
@@ -257,7 +258,7 @@ CLAUDE_PROFILE=frontend
 Then restart. The first start with a new profile builds its image.
 
 ```bash
-./start.sh --stop
+./stop.sh
 ```
 
 ```bash
@@ -340,7 +341,7 @@ If you cancel the dialog, the keyring stays locked and the app can't read or sav
 1. Stop the container:
 
    ```bash
-   ./start.sh --stop
+   ./stop.sh
    ```
 
 2. Delete the existing keyring. You'll sign in to Claude once more afterwards.
@@ -383,7 +384,7 @@ podman compose build --no-cache
 ```
 
 ```bash
-./start.sh --stop && ./start.sh
+./stop.sh && ./start.sh
 ```
 
 You stay signed in across the rebuild: your sign-in lives in `~/claude-desktop-home/`, not in the image.

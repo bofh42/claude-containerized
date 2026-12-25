@@ -20,6 +20,7 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing). Also te
 ## Added
 
 - **Profiles:** `CLAUDE_PROFILE` in `.env` builds enforced Claude Desktop settings into the image. First one: `frontend`, Chat and Code only over SSH.
+- `stop.sh` stops the container, instead of `start.sh --stop`. The old way still works.
 
 ## Changed
 
