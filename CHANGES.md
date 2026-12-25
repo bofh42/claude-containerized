@@ -12,14 +12,14 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing). Also te
 | `SELinux relabeling of /home/… is not allowed` when cloned directly into the home folder | `start.sh` never shares the whole home folder |
 | `Failed to get 'logs' path`, the container stops | `start.sh` creates the mount points first and repairs wrong ownership |
 | The window stays white | `claude-start.sh` opens the keyring before the app, so its dialog isn't hidden behind the window |
-| "Continue with Google" does nothing | The image contains Firefox for the sign-in |
+| Sign-in that needs a browser does nothing (Google, company SSO) | The image contains Firefox for the sign-in |
 | `claude://` links from the browser crash | `claude-desktop.sh` sets the launch flags on every start |
 | GNOME shows a "SELinux security alert" for `nft` at the start | `start.sh` writes its log through a pipe, so `nft` no longer inherits the log file |
 | The menu entry has no Claude icon | Fixed image name in `compose.yaml`; run `./start.sh` once before `./install-desktop-entry.sh` |
 
 ## Added
 
-- **Profiles:** `CLAUDE_PROFILE` in `.env` builds enforced Claude Desktop settings into the image. First one: `frontend`, only chat and Code over SSH.
+- **Profiles:** `CLAUDE_PROFILE` in `.env` builds enforced Claude Desktop settings into the image. First one: `frontend`, Chat and Code only over SSH.
 
 ## Changed
 

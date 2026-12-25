@@ -90,13 +90,15 @@ sudo dnf install podman-compose udica
 
 ### On AlmaLinux 10 and RHEL 10
 
-`podman-compose` is in [EPEL](https://docs.fedoraproject.org/en-US/epel/), not in the distribution's own repositories. On AlmaLinux, enable EPEL first, then follow the quick start above:
+`podman-compose` isn't in the distribution's own repositories. Add this one, then follow the quick start above:
 
 ```bash
-sudo dnf install epel-release
+sudo dnf install https://bofh42.de/repos/redhat/bofh42-release.el10.noarch.rpm
 ```
 
-On RHEL, enable it as described in the EPEL documentation. A stock Workstation has no Podman either; `podman-compose` installs it as a dependency.
+Or use [EPEL](https://docs.fedoraproject.org/en-US/epel/), which also has `podman-compose`.
+
+A stock Workstation has no Podman either; `podman-compose` installs it as a dependency.
 
 Tested on AlmaLinux 10.3 with GNOME, not on RHEL itself.
 
@@ -244,7 +246,7 @@ After changing them, run `podman compose build`.
 
 A profile builds enforced Claude Desktop settings into the image. They belong to root in `/etc`, so neither the app nor a setting in its home folder can change them. Without a profile, nothing is enforced.
 
-### `frontend`: chat, and Code only over SSH
+### `frontend`: Chat and Code only over SSH
 
 In `.env`:
 
@@ -293,7 +295,7 @@ podman exec claude-desktop cat /home/claude/.ssh/id_ed25519.pub
 
 ## Signing in
 
-The sign-in with Google or SSO opens a browser. The container can't open the one on your host, so the image contains Firefox. It opens inside the container; when it asks to open the link with Claude, allow it. Its profile is in `~/claude-desktop-home/`, separate from your own Firefox. Links in the app open there too.
+The sign-in with Google or your company's SSO opens a browser; the one with email starts in the app itself. The container can't open your host's browser, so the image contains Firefox. It opens inside the container; when it asks to open the link with Claude, allow it. Its profile is in `~/claude-desktop-home/`, separate from your own Firefox. Links in the app open there too.
 
 Security keys and passkeys of your host don't work in this Firefox.
 
@@ -429,9 +431,9 @@ Things to know:
 
 | Problem | Check |
 |---|---|
-| Nothing happens on "Continue with Google" | The image has no browser. Rebuild it: `podman compose build` |
+| Nothing happens when the sign-in should open a browser (Google, company SSO) | The image has no browser. Rebuild it: `podman compose build` |
 | The window stays white | The keyring dialog is hidden behind it: press Alt+Tab. Images built with `claude-start.sh` ask before the window opens. |
-| `looking up compose provider failed` | `sudo dnf install podman-compose`. On AlmaLinux and RHEL, [enable EPEL](#on-almalinux-10-and-rhel-10) first. |
+| `looking up compose provider failed` | `sudo dnf install podman-compose`. On AlmaLinux and RHEL, [add a repository](#on-almalinux-10-and-rhel-10) first. |
 | `SELinux relabeling of /home/you is not allowed` | A folder in `.env` is your home folder. `./start.sh` checks that. |
 | `Failed to get 'logs' path` | Parts of `~/claude-desktop-home` belong to the container's root user. `./start.sh` repairs that. |
 | The window never appears | `WAYLAND_SOCKET` in `.env` points at the right socket; `sudo ausearch -m avc -ts recent \| grep claude_desktop` |
