@@ -59,8 +59,9 @@ elif [[ -f profiles/$CLAUDE_PROFILE/compose.yaml ]]; then
     COMPOSE_FILE+=:profiles/$CLAUDE_PROFILE/compose.yaml
 fi
 
+# Log through a pipe: nft would inherit the open log file, and SELinux reports that as an alert.
 if [[ ${1:-} == --stop ]]; then
-    podman compose down >>"$LOG" 2>&1 || fail "Could not stop the container. See $LOG"
+    podman compose down 2>&1 | cat >>"$LOG" || fail "Could not stop the container. See $LOG"
     exit 0
 fi
 
@@ -117,5 +118,5 @@ if [[ -n $RUNNING ]]; then
 else
     echo "Starting Claude (profile: ${CLAUDE_PROFILE:-none}, home: $CLAUDE_HOME, projects: ${PROJECTS_DIR:-not shared})."
     echo "The first start builds the image, that takes a few minutes. Log: $LOG"
-    podman compose up -d >>"$LOG" 2>&1 || fail "Could not start the container. See $LOG"
+    podman compose up -d 2>&1 | cat >>"$LOG" || fail "Could not start the container. See $LOG"
 fi

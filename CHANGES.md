@@ -2,7 +2,7 @@
 
 Forked from [jmevel/claude-containerized](https://github.com/jmevel/claude-containerized) at commit `d7c8432`.
 
-Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing).
+Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing). Also tested on AlmaLinux 10.3.
 
 ## Fixed
 
@@ -14,6 +14,7 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing).
 | The window stays white | `claude-start.sh` opens the keyring before the app, so its dialog isn't hidden behind the window |
 | "Continue with Google" does nothing | The image contains Firefox for the sign-in |
 | `claude://` links from the browser crash | `claude-desktop.sh` sets the launch flags on every start |
+| GNOME shows a "SELinux security alert" for `nft` at the start | `start.sh` writes its log through a pipe, so `nft` no longer inherits the log file |
 | The menu entry has no Claude icon | Fixed image name in `compose.yaml`; run `./start.sh` once before `./install-desktop-entry.sh` |
 
 ## Added
@@ -26,4 +27,4 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing).
 - **Projects folder:** shared only if `PROJECTS_DIR` is set. Before, the parent folder of the clone was always shared.
 - `start.sh` refuses folders that would break the isolation, checks the Wayland socket and the SELinux policy, and fills in missing values in `.env`.
 - The shared folders moved from `compose.yaml` to `compose.projects.yaml` and `compose.sessions.yaml`. `start.sh` adds them when needed.
-- README: quick start for Fedora, folders, signing in, more troubleshooting.
+- README: quick start for Fedora, AlmaLinux 10 and RHEL 10, folders, signing in, more troubleshooting.

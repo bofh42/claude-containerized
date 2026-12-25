@@ -10,7 +10,7 @@ The app sees only these parts of your machine:
 
 - its own home folder, `~/claude-desktop-home`
 - your projects folder, only if you set one, mounted at the same path as on the host
-- your Code tab sessions and their transcripts, shared with the host app (see [Your data](#your-data))
+- your Code tab sessions and their transcripts, shared with the host app, but only without a [profile](#profiles) (see [Your data](#your-data))
 
 Everything else in your home folder stays out of reach.
 
@@ -24,19 +24,21 @@ Everything else in your home folder stays out of reach.
 │  │  claude-desktop  (Electron, --ozone-platform=wayland)     │   │
 │  │                                                           │   │
 │  │  /home/claude         ◄── ~/claude-desktop-home           │   │
-│  │    .config/Claude/claude-code-sessions ◄── same on host   │   │
-│  │    .claude/projects    ◄── ~/.claude/projects             │   │
+│  │    .config/Claude/claude-code-sessions ◄── same on host * │   │
+│  │    .claude/projects    ◄── ~/.claude/projects *           │   │
 │  │  $PROJECTS_DIR        ◄── same path as on host, if set    │   │
 │  └───────────────────────────────────────────────────────────┘   │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+\* Not with a profile such as `frontend`: the container then keeps its own sessions in `~/claude-desktop-home`.
 
 ---
 
 ## Requirements
 
 - A Linux desktop running a **Wayland** session
-- `podman` and a provider for `podman compose`. Fedora installs only `podman`, so add one: `sudo dnf install podman-compose`
+- `podman` and a provider for `podman compose`. Fedora installs only `podman`, so add one: `sudo dnf install podman-compose`. On AlmaLinux and RHEL, see [EL10](#on-almalinux-10-and-rhel-10).
 
 Only if SELinux is enforcing (Fedora, RHEL, CentOS; check with `getenforce`):
 
@@ -47,7 +49,7 @@ Only if SELinux is enforcing (Fedora, RHEL, CentOS; check with `getenforce`):
 
 On a distro without SELinux (Ubuntu, Debian, Arch, …), skip `selinux/install.sh` entirely. `compose.yaml` works unchanged: Podman ignores the `label=type:…` option and the `:Z` volume suffixes when SELinux is off.
 
-On Ubuntu and Debian, Podman applies its default AppArmor profile instead. That profile isn't known to block the Wayland socket, but this setup has only been tested on Fedora.
+On Ubuntu and Debian, Podman applies its default AppArmor profile instead. That profile isn't known to block the Wayland socket, but this setup has only been tested on Fedora and AlmaLinux.
 
 You do lose a layer of protection. Without SELinux, the container is held back only by namespaces, dropped capabilities and the volumes you mount, with no second barrier if the app escaped the container.
 
@@ -85,6 +87,18 @@ sudo dnf install podman-compose udica
 ```
 
 `start.sh` creates `.env` and all shared folders, builds the image on the first run (a few minutes) and opens the window. The steps below are the same thing by hand.
+
+### On AlmaLinux 10 and RHEL 10
+
+`podman-compose` is in [EPEL](https://docs.fedoraproject.org/en-US/epel/), not in the distribution's own repositories. On AlmaLinux, enable EPEL first, then follow the quick start above:
+
+```bash
+sudo dnf install epel-release
+```
+
+On RHEL, enable it as described in the EPEL documentation. A stock Workstation has no Podman either; `podman-compose` installs it as a dependency.
+
+Tested on AlmaLinux 10.3 with GNOME, not on RHEL itself.
 
 ### Folders
 
@@ -382,18 +396,18 @@ podman run --rm --entrypoint dpkg-query claude-desktop-container-claude -W claud
 
 ## Your data
 
-The container has its own app data, separate from the host app's, except for Code tab sessions, which both share.
+The container has its own app data, separate from the host app's, except for Code tab sessions: without a [profile](#profiles), both share them.
 
 | | Host | Container (on disk) |
 |---|---|---|
 | Desktop app data, settings, MCP config | `~/.config/Claude/` | `~/claude-desktop-home/.config/Claude/` |
-| Code tab session list | `~/.config/Claude/claude-code-sessions/` | **shared:** the host folder, mounted |
-| Claude Code transcripts | `~/.claude/projects/` | **shared:** the host folder, mounted |
+| Code tab session list | `~/.config/Claude/claude-code-sessions/` | **shared:** the host folder, mounted. Not with a profile. |
+| Claude Code transcripts | `~/.claude/projects/` | **shared:** the host folder, mounted. Not with a profile. |
 | Claude Code settings, skills | `~/.claude/` | `~/claude-desktop-home/.claude/` |
 | App logs | `~/.config/Claude/logs/` | `~/claude-desktop-home/.config/Claude/logs/` |
 
 - **Chat tab conversations** live on Anthropic's servers. They appear in both apps as soon as you sign in with the same account.
-- **Code tab sessions** are stored locally. `compose.yaml` mounts the host's session folders into the container, so both apps see the same list, and a session started in one can be continued in the other.
+- **Code tab sessions** are stored locally. Without a profile, `compose.sessions.yaml` mounts the host's session folders into the container, so both apps see the same list, and a session started in one can be continued in the other.
 
 Sessions work on both sides because the projects folder is mounted at the same path as on the host (`PROJECTS_DIR`). A session records its folder as an absolute path, and Claude Code names a session's transcript folder after that path.
 
@@ -407,7 +421,7 @@ Things to know:
 ## Security notes
 
 - **Volumes:** `CLAUDE_HOME` uses `:Z`, a label private to this container. `PROJECTS_DIR` also uses `:Z`, which relabels your **whole projects folder** for this container only. If other containers mount anything from that folder, switch it to `:z` (lowercase, shared label).
-- **Shared sessions:** `~/.config/Claude/claude-code-sessions` and `~/.claude/projects` use `:z`, a shared label, so the host app keeps working with them. The container can read and write **all** your Code tab sessions and Claude Code transcripts, including those of projects outside `PROJECTS_DIR`. Remove those two lines from `compose.sessions.yaml` if you'd rather keep them apart; the container then has its own sessions in `~/claude-desktop-home/`.
+- **Shared sessions (only without a profile):** `~/.config/Claude/claude-code-sessions` and `~/.claude/projects` use `:z`, a shared label, so the host app keeps working with them. The container can read and write **all** your Code tab sessions and Claude Code transcripts, including those of projects outside `PROJECTS_DIR`. With a profile such as `frontend`, neither folder is mounted and the container has its own sessions in `~/claude-desktop-home/`. For the same without a profile, remove the two lines from `compose.sessions.yaml`.
 - **Capabilities:** the container runs with `cap_drop: ALL` and `userns_mode: keep-id`. Inside it you are your own UID, never root.
 - **Socket mount:** the Wayland socket is mounted read-only. Clients can still connect, but can't replace or remove the socket.
 
@@ -417,7 +431,7 @@ Things to know:
 |---|---|
 | Nothing happens on "Continue with Google" | The image has no browser. Rebuild it: `podman compose build` |
 | The window stays white | The keyring dialog is hidden behind it: press Alt+Tab. Images built with `claude-start.sh` ask before the window opens. |
-| `looking up compose provider failed` | `sudo dnf install podman-compose` |
+| `looking up compose provider failed` | `sudo dnf install podman-compose`. On AlmaLinux and RHEL, [enable EPEL](#on-almalinux-10-and-rhel-10) first. |
 | `SELinux relabeling of /home/you is not allowed` | A folder in `.env` is your home folder. `./start.sh` checks that. |
 | `Failed to get 'logs' path` | Parts of `~/claude-desktop-home` belong to the container's root user. `./start.sh` repairs that. |
 | The window never appears | `WAYLAND_SOCKET` in `.env` points at the right socket; `sudo ausearch -m avc -ts recent \| grep claude_desktop` |
