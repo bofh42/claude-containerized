@@ -124,6 +124,13 @@ RUNNING=$(podman ps --filter "name=^$NAME\$" --format '{{.Image}}')
 if [[ -n $RUNNING ]]; then
     [[ $RUNNING == *:${CLAUDE_PROFILE:-latest} ]] \
         || fail "Claude still runs with another profile (${RUNNING##*:}). Stop it first: ./stop.sh"
+    # The keyring dialog is still open: an app started now couldn't decrypt its cookies and
+    # would delete them, also the sign-in.
+    if ! podman exec "$NAME" pgrep -f '^/usr/lib/claude-desktop/' >/dev/null; then
+        notify-send -a "Claude (containerized)" "Claude (containerized)" "Answer the keyring dialog first." 2>/dev/null || true
+        echo "Claude waits for the keyring dialog. Answer that first."
+        exit 0
+    fi
     podman exec "$NAME" claude-theme "$CLAUDE_THEME" >>"$LOG" 2>&1 || true
     # Already running: the app is single-instance, so launching it again just
     # shows and focuses the existing window (e.g. after closing it to the tray).

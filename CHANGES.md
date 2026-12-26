@@ -15,6 +15,7 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing). Also te
 | Sign-in that needs a browser does nothing (Google, company SSO) | The image contains Firefox for the sign-in |
 | `claude://` links from the browser crash | `claude-desktop.sh` sets the launch flags on every start |
 | GNOME shows a "SELinux security alert" for `nft` at the start | `start.sh` writes its log through a pipe, so `nft` no longer inherits the log file |
+| Starting a second time while the keyring dialog is open signs you out | `start.sh` waits for the keyring dialog before it starts the app again |
 | The menu entry has no Claude icon | Fixed image name `localhost/claude-desktop`; run `./start.sh` once before `./install-desktop-entry.sh` |
 
 ## Added
