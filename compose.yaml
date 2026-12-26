@@ -10,7 +10,7 @@ services:
 
     # Fixed name: the default one depends on the folder name and the compose provider.
     # One tag per profile, so changing the profile never starts an image without it.
-    image: localhost/claude-desktop-container-claude:${CLAUDE_PROFILE:-latest}
+    image: localhost/claude-desktop:${CLAUDE_PROFILE:-latest}
     container_name: claude-desktop
 
     # Podman rootless UID/GID mapping
@@ -20,6 +20,7 @@ services:
       HOME: /home/claude
       XDG_RUNTIME_DIR: /run/user/${PUID}
       WAYLAND_DISPLAY: wayland-0
+      CLAUDE_THEME: ${CLAUDE_THEME:-dark}
 
     volumes:
       # Wayland GUI forwarding

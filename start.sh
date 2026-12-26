@@ -107,10 +107,24 @@ mkdir -p "$CLAUDE_HOME/.config/Claude/claude-code-sessions" "$CLAUDE_HOME/.claud
 # Holds your sign-in.
 chmod 700 "$CLAUDE_HOME"
 
+# Light or dark: from .env, else what your desktop reports, else dark.
+CLAUDE_THEME=${CLAUDE_THEME-$(env_value CLAUDE_THEME)}
+if [[ -z $CLAUDE_THEME ]]; then
+    case $(gdbus call --session --timeout 3 --dest org.freedesktop.portal.Desktop \
+        --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Settings.Read \
+        org.freedesktop.appearance color-scheme 2>/dev/null) in
+        *"uint32 0"* | *"uint32 2"*) CLAUDE_THEME=light ;;
+        *) CLAUDE_THEME=dark ;;
+    esac
+fi
+[[ $CLAUDE_THEME == dark || $CLAUDE_THEME == light ]] || fail "CLAUDE_THEME must be dark, light or empty: $CLAUDE_THEME"
+export CLAUDE_THEME
+
 RUNNING=$(podman ps --filter "name=^$NAME\$" --format '{{.Image}}')
 if [[ -n $RUNNING ]]; then
     [[ $RUNNING == *:${CLAUDE_PROFILE:-latest} ]] \
         || fail "Claude still runs with another profile (${RUNNING##*:}). Stop it first: ./stop.sh"
+    podman exec "$NAME" claude-theme "$CLAUDE_THEME" >>"$LOG" 2>&1 || true
     # Already running: the app is single-instance, so launching it again just
     # shows and focuses the existing window (e.g. after closing it to the tray).
     podman exec -d "$NAME" claude-desktop >>"$LOG" 2>&1 \

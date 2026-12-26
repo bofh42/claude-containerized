@@ -15,12 +15,13 @@ Goal: works on a stock Fedora 44 Workstation (GNOME, SELinux enforcing). Also te
 | Sign-in that needs a browser does nothing (Google, company SSO) | The image contains Firefox for the sign-in |
 | `claude://` links from the browser crash | `claude-desktop.sh` sets the launch flags on every start |
 | GNOME shows a "SELinux security alert" for `nft` at the start | `start.sh` writes its log through a pipe, so `nft` no longer inherits the log file |
-| The menu entry has no Claude icon | Fixed image name in `compose.yaml`; run `./start.sh` once before `./install-desktop-entry.sh` |
+| The menu entry has no Claude icon | Fixed image name `localhost/claude-desktop`; run `./start.sh` once before `./install-desktop-entry.sh` |
 
 ## Added
 
 - **Profiles:** `CLAUDE_PROFILE` in `.env` builds enforced Claude Desktop settings into the image. First one: `frontend`, Chat and Code only over SSH.
 - `stop.sh` stops the container, instead of `start.sh --stop`. The old way still works.
+- **Light or dark:** the app, Firefox and the keyring dialog follow your desktop, or `CLAUDE_THEME` in `.env`.
 
 ## Changed
 

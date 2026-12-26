@@ -67,6 +67,7 @@ You do lose a layer of protection. Without SELinux, the container is held back o
 | `selinux/install.sh` | Loads (or reloads) that policy |
 | `claude-start.sh` | Runs inside the container: opens the keyring, then the app |
 | `claude-desktop.sh` | Runs inside the container: starts the app with the flags it needs |
+| `claude-theme.sh` | Runs inside the container: sets light or dark |
 | `start.sh` | Starts the container, or brings the window back if it's already running |
 | `stop.sh` | Stops the container |
 | `install-desktop-entry.sh` | Adds a "Claude (containerized)" launcher to your application menu |
@@ -133,10 +134,13 @@ cp .env.example .env
 | `CLAUDE_HOME` | Home folder of the container. Default: `~/claude-desktop-home` |
 | `PROJECTS_DIR` | Your projects folder, for example `~/claude-desktop-projects`. It's mounted at the same path inside the container, so Code tab sessions point to the same folders on both sides. Empty: not shared. |
 | `CLAUDE_PROFILE` | Empty, or a [profile](#profiles) such as `frontend` |
+| `CLAUDE_THEME` | `dark` or `light`. Empty: like your desktop, or dark if it doesn't report a setting. |
 
 `start.sh` adds the rest (`PUID`, `PGID`, `WAYLAND_SOCKET`), but always takes those from your current session. Restart after a change: `./stop.sh`, then `./start.sh`.
 
 **The Wayland socket can have another name on the host** (KDE often uses `wayland-1`). `compose.yaml` mounts it as `wayland-0` inside the container. Don't change the `wayland-0` there.
+
+**Light or dark:** `start.sh` asks your desktop and passes the answer to the container, which has no access to your desktop's settings itself. If you switch while Claude is running, click the menu entry (or run `./start.sh`) again.
 
 ### 2. Load the SELinux policy (SELinux systems only)
 
@@ -389,10 +393,16 @@ podman compose build --no-cache
 
 You stay signed in across the rebuild: your sign-in lives in `~/claude-desktop-home/`, not in the image.
 
-To check which version the image contains:
+After updating this repo with `git pull`, rebuild the image too; `start.sh` only builds it if it's missing:
 
 ```bash
-podman run --rm --entrypoint dpkg-query claude-desktop-container-claude -W claude-desktop
+podman compose build && ./stop.sh && ./start.sh
+```
+
+To see the installed version while Claude is running:
+
+```bash
+podman exec claude-desktop dpkg-query -W claude-desktop
 ```
 
 ---

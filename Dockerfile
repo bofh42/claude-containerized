@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     curl \
     dbus \
     dbus-x11 \
+    dconf-cli \
     libsecret-tools \
     wayland-utils \
     && curl -fsSLo \
@@ -57,4 +58,5 @@ WORKDIR /workspace
 
 COPY --chmod=755 claude-start.sh /usr/local/bin/claude-start
 COPY --chmod=755 claude-desktop.sh /usr/local/bin/claude-desktop
+COPY --chmod=755 claude-theme.sh /usr/local/bin/claude-theme
 CMD ["dbus-run-session", "--", "claude-start"]
